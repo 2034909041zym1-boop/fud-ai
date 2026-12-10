@@ -2,17 +2,13 @@ name: Build Unsigned iOS IPA
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/build-ipa.yml'
-      - 'ios/**'
 
 permissions:
   contents: write
 
 jobs:
   build-ipa:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Checkout
