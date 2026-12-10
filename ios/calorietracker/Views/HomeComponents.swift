@@ -781,3 +781,147 @@ struct DailyStepsRow: View {
         String(localized: "\(steps) steps")
     }
 }
+
+
+// MARK: - Carb Cycling Quick Switcher (低碳日 / 中碳日 / 高碳日)
+
+struct CarbCyclePreset: Codable, Identifiable, Equatable {
+    let id: String
+    var title: String
+    var calories: Int
+    var carbs: Int
+    var protein: Int
+    var fat: Int
+
+    static let defaults: [CarbCyclePreset] = [
+        CarbCyclePreset(id: "low", title: "低碳日", calories: 1800, carbs: 140, protein: 155, fat: 65),
+        CarbCyclePreset(id: "medium", title: "中碳日", calories: 2000, carbs: 220, protein: 145, fat: 60),
+        CarbCyclePreset(id: "high", title: "高碳日", calories: 2300, carbs: 310, protein: 145, fat: 50),
+    ]
+}
+
+enum CarbCyclePersistence {
+    static let presetsKey = "customCarbCyclePresetsV1"
+    static let selectedIdKey = "customCarbCycleSelectedIdV1"
+
+    static func loadPresets() -> [CarbCyclePreset] {
+        guard let data = UserDefaults.standard.data(forKey: presetsKey),
+              let decoded = try? JSONDecoder().decode([CarbCyclePreset].self, from: data),
+              !decoded.isEmpty else {
+            return CarbCyclePreset.defaults
+        }
+        return decoded
+    }
+
+    static func savePresets(_ presets: [CarbCyclePreset]) {
+        if let data = try? JSONEncoder().encode(presets) {
+            UserDefaults.standard.set(data, forKey: presetsKey)
+        }
+    }
+}
+
+struct CarbCycleQuickBar: View {
+    @Environment(ProfileStore.self) private var profileStore
+    @AppStorage(CarbCyclePersistence.selectedIdKey) private var selectedId = "medium"
+    @State private var presets: [CarbCyclePreset] = CarbCyclePersistence.loadPresets()
+    @State private var showEditor = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(presets) { preset in
+                let isActive = selectedId == preset.id
+                    && profileStore.profile.effectiveCalories == preset.calories
+                    && profileStore.profile.effectiveCarbs == preset.carbs
+                Button {
+                    apply(preset)
+                } label: {
+                    VStack(spacing: 2) {
+                        Text(preset.title)
+                            .font(.system(.caption, design: .rounded, weight: .semibold))
+                        Text("\(preset.calories) kcal")
+                            .font(.system(.caption2, design: .rounded))
+                            .opacity(isActive ? 0.95 : 0.7)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .padding(.horizontal, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(isActive ? AppColors.calorie : AppColors.appCard)
+                    )
+                    .foregroundStyle(isActive ? Color.white : Color.primary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button {
+                showEditor = true
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(width: 36, height: 38)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(AppColors.appCard)
+                    )
+                    .foregroundStyle(AppColors.calorie)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("自定义碳循环目标")
+        }
+        .padding(.top, 2)
+        .sheet(isPresented: $showEditor) {
+            CarbCycleEditorSheet(presets: $presets) { updated in
+                CarbCyclePersistence.savePresets(updated)
+                if let current = updated.first(where: { $0.id == selectedId }) {
+                    apply(current)
+                }
+            }
+        }
+    }
+
+    private func apply(_ preset: CarbCyclePreset) {
+        selectedId = preset.id
+        var updated = profileStore.profile
+        updated.customCalories = preset.calories
+        updated.customCarbs = preset.carbs
+        updated.customProtein = preset.protein
+        updated.customFat = preset.fat
+        updated.save()
+    }
+}
+
+private struct CarbCycleEditorSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var presets: [CarbCyclePreset]
+    let onSave: ([CarbCyclePreset]) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                ForEach($presets) { $preset in
+                    Section(preset.title) {
+                        Stepper("热量：\(preset.calories) kcal", value: $preset.calories, in: 1000...5000, step: 50)
+                        Stepper("碳水：\(preset.carbs) g", value: $preset.carbs, in: 20...600, step: 5)
+                        Stepper("蛋白：\(preset.protein) g", value: $preset.protein, in: 40...350, step: 5)
+                        Stepper("脂肪：\(preset.fat) g", value: $preset.fat, in: 15...200, step: 5)
+                    }
+                }
+            }
+            .navigationTitle("碳循环目标设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        onSave(presets)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+        }
+    }
+}

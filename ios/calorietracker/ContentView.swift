@@ -1751,23 +1751,7 @@ private var dailyStepsTaskKey: String {
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
 
-                        Group {
-                            HStack {
-                                Spacer()
-                                Text("View More")
-                                    .font(.system(.subheadline, design: .rounded, weight: .medium))
-                                Image(systemName: "chevron.right")
-                                    .font(.caption2)
-                                Spacer()
-                            }
-                            .foregroundStyle(AppColors.calorie.opacity(0.6))
-                        }
-                        .contentShape(Rectangle())
-                        .overlay { DiaryNutritionTapTarget { showNutritionDetail = true } }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction { showNutritionDetail = true }
-                        .accessibilityIdentifier("home.viewMore")
+                        CarbCycleQuickBar()
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
@@ -5396,21 +5380,7 @@ struct ProfileView: View {
                     lockableGoalRow(icon: "c.circle", label: "Carbs", valueText: "\(profile.effectiveCarbs)g", macro: .carbs, sheet: .editCarbs)
                     lockableGoalRow(icon: "f.circle", label: "Fat", valueText: "\(profile.effectiveFat)g", macro: .fat, sheet: .editFat)
 
-                    NavigationLink {
-                        OptionalNutrientGoalsSettingsView(profile: profile)
-                    } label: {
-                        Label {
-                            HStack {
-                                Text("Other Nutrients")
-                                Spacer()
-                                Text("Sugar, Fiber, Sodium")
-                                    .foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: "list.bullet.clipboard")
-                                .foregroundStyle(AppColors.calorie)
-                        }
-                    }
+
 
                     Button {
                         recalculateGoalsNow()
@@ -6659,7 +6629,7 @@ struct ProfileView: View {
                     .listRowBackground(AppColors.appCard)
                 }
 
-                BluetoothScaleSettingsSection()
+                EmptyView()
                 }
 
                 if settingsCategory == .dataManagement {

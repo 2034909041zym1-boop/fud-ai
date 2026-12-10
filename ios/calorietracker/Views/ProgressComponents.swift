@@ -278,7 +278,7 @@ struct WeightChartSection: View {
                 // The title and Log Weight take the room they need; From Scale, there
                 // only while the scale is turned on, has what is left for its words.
                 HStack(spacing: 14) {
-                    BluetoothScaleLogButton { showsBluetoothScale = true }
+                    EmptyView()
                     Button(action: onLogWeight) {
                         Label("Log Weight", systemImage: "plus.circle.fill")
                             .font(.system(.subheadline, design: .rounded, weight: .medium))
@@ -1652,7 +1652,7 @@ struct BodyFatChartSection: View {
                     .layoutPriority(2)
                 Spacer(minLength: 0)
                 // The same weigh-in as on the weight card: it logs both.
-                BluetoothScaleLogButton { showsBluetoothScale = true }
+                EmptyView()
                 Button(action: onLogBodyFat) {
                     Label("Log Body Fat", systemImage: "plus.circle.fill")
                         .font(.system(.subheadline, design: .rounded, weight: .medium))

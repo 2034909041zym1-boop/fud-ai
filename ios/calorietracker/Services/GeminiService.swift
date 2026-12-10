@@ -231,7 +231,7 @@ struct GeminiService {
             : baseNutrientUnitsInstruction
     }
 
-    private static let baseNutrientUnitsInstruction = "Calories are integers. Protein/carbs/fat are decimal gram values when needed. serving_size_grams is the estimated weight in grams. Nutrients are numbers: sugar/fiber/fats/omega_3/creatine/beta_alanine/l_citrulline/l_carnitine/l_arginine/taurine/betaine/hmb in grams; cholesterol/caffeine/sodium/potassium/calcium/iron/magnesium/zinc/vitamin_c/vitamin_e in milligrams; vitamin_a/vitamin_d/vitamin_b12/vitamin_k/folate in micrograms. Only report sports-nutrition compounds when explicitly present in a label or description; otherwise use 0."
+    private static let baseNutrientUnitsInstruction = "Calories are integers in kcal (if a Chinese/Asian nutrition label lists energy in kJ / 千焦, ALWAYS convert to kcal using round(kJ / 4.184)). Protein/carbs/fat are decimal gram values when needed. serving_size_grams is the estimated weight in grams (for nutrition labels printed per 100g / 每100克 or per 100ml / 每100毫升 without a distinct single-serving size, set serving_size_grams to 100 and report the exact per-100g calories, protein, carbs, and fat). Nutrients are numbers: sugar/fiber/fats/omega_3/creatine/beta_alanine/l_citrulline/l_carnitine/l_arginine/taurine/betaine/hmb in grams; cholesterol/caffeine/sodium/potassium/calcium/iron/magnesium/zinc/vitamin_c/vitamin_e in milligrams; vitamin_a/vitamin_d/vitamin_b12/vitamin_k/folate in micrograms. Only report sports-nutrition compounds when explicitly present in a label or description; otherwise use 0."
 
     private static let servingUnitOptionsInstruction = """
     unit_options is required and must always be a JSON array. Each item must be a complete object with this exact schema (the values are schema examples only; never copy them):
@@ -376,7 +376,7 @@ struct GeminiService {
         Analyze this image. It could be either a photo of food OR a nutrition facts label.
 
         If it's a food photo: identify the food and estimate nutritional content for the serving shown.
-        If it's a nutrition label: read the values and calculate for one serving size as listed on the label.
+        If it's a nutrition label: read the values accurately. If energy is in kJ (千焦), convert to kcal by dividing by 4.184. If values are given per 100g (每100克) or per 100ml (每100毫升) with no separate single-serving column, set serving_size_grams to 100 and return the per-100g values directly so the user can scale grams easily.
 
         Respond ONLY with JSON:
         \(Self.foodAnalysisJSONShapeWithoutEmoji)

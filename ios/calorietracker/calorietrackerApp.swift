@@ -47,7 +47,7 @@ struct calorietrackerApp: App {
     @State private var cloudBackupService = CloudBackupService()
     @State private var bluetoothScaleManager = BluetoothScaleManager()
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
-    @AppStorage("appearanceMode") private var appearanceMode = "system"
+    @AppStorage("appearanceMode") private var appearanceMode = "light"
     @AppStorage("notificationsEnabled") private var notificationsEnabled = false
     @AppStorage(AppThemeColor.storageKey) private var appThemeColorRaw = AppThemeColor.defaultColor.rawValue
     @Environment(\.scenePhase) private var scenePhase

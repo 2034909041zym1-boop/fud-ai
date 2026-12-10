@@ -13,23 +13,11 @@ struct WorkoutsView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if selectedMode == .log {
-                    WorkoutLogView(
-                        session: workoutLogSession,
-                        embedsInNavigationStack: false,
-                        onShowLibrary: { showMode(.library) }
-                    )
-                    .transition(.opacity)
-                } else {
-                    ExerciseLibraryBrowserView(
-                        onShowWorkoutLog: { showMode(.log) }
-                    )
-                    .background(WorkoutsScreenBackground())
-                    .navigationTitle("Workouts")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar(.hidden, for: .navigationBar)
-                    .transition(.opacity)
-                }
+                WorkoutLogView(
+                    session: workoutLogSession,
+                    embedsInNavigationStack: false,
+                    onShowLibrary: nil
+                )
             }
             .readableWidth()
             .background(WorkoutBackground())
