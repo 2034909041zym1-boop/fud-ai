@@ -1942,12 +1942,14 @@ private var dailyStepsTaskKey: String {
 
     }
 
-    private var homeListView: some View {
-        List {
-            homeOverviewSections
-            homeDiarySections
-        }
-        .scrollContentBackground(.hidden)
+    private var homeListView: AnyView {
+        AnyView(
+            List {
+                homeOverviewSections
+                homeDiarySections
+            }
+            .scrollContentBackground(.hidden)
+        )
     }
 
     private var homeContent: some View {
