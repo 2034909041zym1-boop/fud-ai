@@ -1763,14 +1763,8 @@ private var dailyStepsTaskKey: String {
                 }
     }
 
-    private var homeContent: some View {
-        // Explicit observation tracking — reads profileStore.profile at body root
-        // so SwiftUI invalidates this view on every profile mutation.
-        let _ = profileStore.profile
-        @Bindable var navigator = assistantNavigator
-        return NavigationStack {
-            List {
-                homeOverviewSections
+    @ViewBuilder
+    private var homeDiarySections: some View {
 
                 // Unified diary: water and fasting are grouped by their log/end time,
                 // but stay excluded from food calories, macros, sharing and favorites.
@@ -1945,8 +1939,24 @@ private var dailyStepsTaskKey: String {
                         }
                     }
                 }
-            }
-            .scrollContentBackground(.hidden)
+
+    }
+
+    private var homeListView: some View {
+        List {
+            homeOverviewSections
+            homeDiarySections
+        }
+        .scrollContentBackground(.hidden)
+    }
+
+    private var homeContent: some View {
+        // Explicit observation tracking — reads profileStore.profile at body root
+        // so SwiftUI invalidates this view on every profile mutation.
+        let _ = profileStore.profile
+        @Bindable var navigator = assistantNavigator
+        return NavigationStack {
+            homeListView
             .background(AppColors.appBackground)
             .readableWidth()
             .background(AppColors.appBackground)
