@@ -240,24 +240,7 @@ struct ChatService {
             ON-DEVICE MODE
             You cannot call data tools in this mode. Answer only from the profile, forecast, and data summary above. If the question requires unavailable detailed history, say that briefly instead of inventing facts.
             """
-            if let imageData {
-                if #available(iOS 27.0, *) {
-                    guard let image = UIImage(data: imageData) else {
-                        throw ChatError.apiError("Could not read the attached photo.")
-                    }
-                    let session = LanguageModelSession(instructions: onDeviceInstructions)
-                    let response = try await session.respond {
-                        prompt
-                        if let cgImage = image.cgImage {
-                            Attachment(cgImage)
-                                .label("coach-image")
-                        } else {
-                            Attachment(image)
-                                .label("coach-image")
-                        }
-                    }
-                    return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
-                }
+            if imageData != nil {
                 throw ChatError.apiError("Apple Intelligence photo messages require iOS 27 or later.")
             }
             return try await OnDeviceAIService.respond(

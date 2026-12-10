@@ -67,22 +67,7 @@ struct OnDeviceAIService {
         guard !images.isEmpty else {
             return try await respond(to: prompt, instructions: instructions)
         }
-        let session = LanguageModelSession(instructions: instructions)
-        let response = try await session.respond {
-            prompt
-            for (index, image) in images.enumerated() {
-                if let cgImage = image.cgImage {
-                    // The bitmap is stored as the camera captured it; the
-                    // orientation shows it upright.
-                    Attachment(cgImage, orientation: CGImagePropertyOrientation(image.imageOrientation))
-                        .label("image-\(index)")
-                } else {
-                    Attachment(image)
-                        .label("image-\(index)")
-                }
-            }
-        }
-        return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        throw OnDeviceAIError.unavailable("On-device image analysis requires Xcode 27 / iOS 27 SDK.")
     }
 
     @available(iOS 27.0, *)
@@ -295,26 +280,8 @@ struct OnDeviceFoodService {
             """
         )
 
-        let response = try await session.respond(generating: FoodResult.self) {
-            NutritionLabelText.prompt(
-                "Analyze the attached meal photo(s) and return accurate nutrition data for the entire meal shown.\(noteSection)\(scaleSection)",
-                adding: labelText
-            )
-            for (index, image) in images.enumerated() {
-                if let cgImage = image.cgImage {
-                    // The bitmap is stored as the camera captured it; the
-                    // orientation shows it upright, as Vision read the
-                    // label text (#486).
-                    Attachment(cgImage, orientation: CGImagePropertyOrientation(image.imageOrientation))
-                        .label("image-\(index)")
-                } else {
-                    Attachment(image)
-                        .label("image-\(index)")
-                }
-            }
-        }
-
-        return buildFoodAnalysis(from: response.content)
+        _ = session; _ = images; _ = labelText; _ = noteSection; _ = scaleSection
+        throw OnDeviceAIError.unavailable("On-device image analysis requires Xcode 27 / iOS 27 SDK.")
     }
 
     // MARK: - Build FoodAnalysis from structured result

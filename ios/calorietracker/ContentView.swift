@@ -1751,13 +1751,19 @@ private var dailyStepsTaskKey: String {
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
 
-                        CarbCycleQuickBar()
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
                     .simultaneousGesture(daySwipeGesture)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
+                }
+
+                Section {
+                    CarbCycleQuickBar()
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
 
                 // Unified diary: water and fasting are grouped by their log/end time,
