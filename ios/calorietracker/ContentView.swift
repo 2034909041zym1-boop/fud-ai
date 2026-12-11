@@ -5096,19 +5096,25 @@ struct ProfileView: View {
                         .background(AppColors.appBackground)
                         .navigationDestination(for: ProfileSettingsCategory.self) { category in
                             if category == .aiAccess {
-                                HostedAISettingsView()
-                                    .readableWidth()
-                                    .background(AppColors.appBackground)
+                                AnyView(
+                                    HostedAISettingsView()
+                                        .readableWidth()
+                                        .background(AppColors.appBackground)
+                                )
                             } else if category == .voiceAssistant {
-                                VoiceAssistantSettingsView()
-                                    .readableWidth()
-                                    .background(AppColors.appBackground)
+                                AnyView(
+                                    VoiceAssistantSettingsView()
+                                        .readableWidth()
+                                        .background(AppColors.appBackground)
+                                )
                             } else {
-                                ProfileView(
-                                    updateState: $updateState,
-                                    unreadUpdate: unreadUpdate,
-                                    refreshUpdateState: refreshUpdateState,
-                                    settingsCategory: category
+                                AnyView(
+                                    ProfileView(
+                                        updateState: $updateState,
+                                        unreadUpdate: unreadUpdate,
+                                        refreshUpdateState: refreshUpdateState,
+                                        settingsCategory: category
+                                    )
                                 )
                             }
                         }
@@ -5166,10 +5172,21 @@ struct ProfileView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private var settingsList: some View {
+    private func styledSettingsList<Content: View>(@ViewBuilder _ content: () -> Content) -> AnyView {
+        AnyView(
             List {
-                // Section 1: Personal Info
-                if settingsCategory == .personalInfo {
+                content()
+            }
+            .scrollContentBackground(.hidden)
+            .modifier(SettingsKeyboardDismissalModifier())
+            .background(AppColors.appBackground)
+        )
+    }
+
+    private var settingsListBase: AnyView {
+        switch settingsCategory {
+        case .personalInfo?:
+            return styledSettingsList {
                 Section {
                     Picker(selection: profileBinding.gender) {
                         Text("Male").tag(Gender.male)
@@ -5260,11 +5277,9 @@ struct ProfileView: View {
                     }
                 }
                 .listRowBackground(AppColors.appCard)
-                }
-
-                // Section 2: Goal plan and automation. Daily nutrition targets live in a
-                // separate card below so this section stays easy to scan.
-                if settingsCategory == .goalsNutrition {
+            }
+        case .goalsNutrition?:
+            return styledSettingsList {
                 Section {
                     Picker(selection: profileBinding.goal) {
                         ForEach(WeightGoal.allCases, id: \.self) { goal in
@@ -5477,11 +5492,9 @@ struct ProfileView: View {
                     .tint(.primary)
                 }
                 .listRowBackground(AppColors.appCard)
-                }
-
-                // Section 3: Display and input preferences. Tracking features are grouped
-                // separately below so the card does not read as one long control wall.
-                if settingsCategory == .appPreferences {
+            }
+        case .appPreferences?:
+            return styledSettingsList {
                 Section {
                     HomeShortcutVisibilitySettings()
                     Toggle(isOn: $hapticsEnabled) {
@@ -5709,11 +5722,9 @@ struct ProfileView: View {
 
                 }
                 .listRowBackground(AppColors.appCard)
-                }
-
-                // Tracking first, then the notification sections, so one page holds the
-                // features and the reminders that depend on them (#432).
-                if settingsCategory == .trackingNotifications {
+            }
+        case .trackingNotifications?:
+            return styledSettingsList {
                 Section {
                     NavigationLink {
                         MealTimeSettingsView()
@@ -5863,9 +5874,9 @@ struct ProfileView: View {
                 .listRowBackground(AppColors.appCard)
 
                 NotificationSettingsSections()
-                }
-
-                if settingsCategory == .aiProviders {
+            }
+        case .aiProviders?:
+            return styledSettingsList {
                 Section {
                         AISettingsSubsectionHeader(
                             title: "Primary AI",
@@ -6488,9 +6499,41 @@ struct ProfileView: View {
                         }
                 }
                 .listRowBackground(AppColors.appCard)
-                }
+                Section {
+                    TextField(
+                        "I live in Germany, assume European portion sizes. I'm on a bodybuilding cut.",
+                        text: $customAIInstructions,
+                        axis: .vertical
+                    )
+                    .lineLimit(3...6)
+                    .autocorrectionDisabled(false)
+                    .focused($customInstructionsFocused)
 
-                if settingsCategory == .speechToText {
+                    Button {
+                        AIProviderSettings.userContext = customAIInstructions
+                        let canonical = AIProviderSettings.userContext
+                        customAIInstructions = canonical
+                        savedAIInstructions = canonical
+                        customInstructionsFocused = false
+                    } label: {
+                        HStack {
+                            Spacer()
+                            Label("Save", systemImage: "checkmark.circle.fill")
+                                .font(.system(.body, design: .rounded, weight: .semibold))
+                                .foregroundStyle(customAIInstructions == savedAIInstructions ? .secondary : AppColors.calorie)
+                            Spacer()
+                        }
+                    }
+                    .disabled(customAIInstructions == savedAIInstructions)
+                } header: {
+                    Text("Custom AI Instructions")
+                } footer: {
+                    Text("Optional context sent with every AI request — region, diet, athletic goals, anything you'd otherwise repeat each time. Leave empty to disable.")
+                }
+                .listRowBackground(AppColors.appCard)
+            }
+        case .speechToText?:
+            return styledSettingsList {
                 Section {
                         AISettingsSubsectionHeader(
                             title: "Speech-to-Text",
@@ -6596,51 +6639,13 @@ struct ProfileView: View {
                         speechFallbackSettingsRows
                 }
                 .listRowBackground(AppColors.appCard)
-                }
-
-                // Custom AI Instructions (User Context) — prepended to every AI request when non-empty
-                if settingsCategory == .aiProviders {
-                Section {
-                    TextField(
-                        "I live in Germany, assume European portion sizes. I'm on a bodybuilding cut.",
-                        text: $customAIInstructions,
-                        axis: .vertical
-                    )
-                    .lineLimit(3...6)
-                    .autocorrectionDisabled(false)
-                    .focused($customInstructionsFocused)
-
-                    Button {
-                        AIProviderSettings.userContext = customAIInstructions
-                        let canonical = AIProviderSettings.userContext
-                        customAIInstructions = canonical
-                        savedAIInstructions = canonical
-                        customInstructionsFocused = false
-                    } label: {
-                        HStack {
-                            Spacer()
-                            Label("Save", systemImage: "checkmark.circle.fill")
-                                .font(.system(.body, design: .rounded, weight: .semibold))
-                                .foregroundStyle(customAIInstructions == savedAIInstructions ? .secondary : AppColors.calorie)
-                            Spacer()
-                        }
-                    }
-                    .disabled(customAIInstructions == savedAIInstructions)
-                } header: {
-                    Text("Custom AI Instructions")
-                } footer: {
-                    Text("Optional context sent with every AI request — region, diet, athletic goals, anything you'd otherwise repeat each time. Leave empty to disable.")
-                }
-                .listRowBackground(AppColors.appCard)
-                }
-
-                if settingsCategory == .workout {
+            }
+        case .workout?:
+            return styledSettingsList {
                 WorkoutLoggingSettingsSection()
-                }
-
-                // Section 5: Health integration. Destructive and transfer actions are kept
-                // in their own card below so they cannot be mistaken for sync preferences.
-                if settingsCategory == .healthData {
+            }
+        case .healthData?:
+            return styledSettingsList {
                 Section {
                     // Apple Health
                     HStack {
@@ -6683,9 +6688,9 @@ struct ProfileView: View {
                 }
 
                 EmptyView()
-                }
-
-                if settingsCategory == .dataManagement {
+            }
+        case .dataManagement?:
+            return styledSettingsList {
                 CloudBackupSettingsSection()
 
                 Section {
@@ -6749,8 +6754,9 @@ struct ProfileView: View {
                 .listRowBackground(AppColors.appCard)
 
                 StorageSettingsSection()
-                }
-
+            }
+        default:
+            return styledSettingsList {
                 if let aboutCategory = settingsCategory?.aboutCategory {
                     if aboutCategory == .appUpdates {
                         AboutAppHeaderSection()
@@ -6770,9 +6776,12 @@ struct ProfileView: View {
                     )
                 }
             }
-            .scrollContentBackground(.hidden)
-            .modifier(SettingsKeyboardDismissalModifier())
-            .background(AppColors.appBackground)
+        }
+    }
+
+    private var settingsListStage1: AnyView {
+        AnyView(
+            settingsListBase
             .sheet(isPresented: $showExportDiary) {
                 ExportDiaryView()
             }
@@ -6928,6 +6937,12 @@ struct ProfileView: View {
 
                 }
             }
+        )
+    }
+
+    private var settingsListStage2: AnyView {
+        AnyView(
+            settingsListStage1
             .alert("Clear Food Log", isPresented: $showClearFoodLogConfirmation) {
                 Button("Cancel", role: .cancel) { }
                 Button("Clear All Logs", role: .destructive) {
@@ -6961,6 +6976,12 @@ struct ProfileView: View {
             } message: {
                 Text(adaptiveGoalAlertMessage)
             }
+        )
+    }
+
+    private var settingsListStage3: AnyView {
+        AnyView(
+            settingsListStage2
             .sheet(isPresented: $showCalculationMethods) {
                 CalculationMethodsView()
             }
@@ -6983,6 +7004,12 @@ struct ProfileView: View {
                     markGoalsRecalculated()
                 }
             }
+        )
+    }
+
+    private var settingsList: AnyView {
+        AnyView(
+            settingsListStage3
             .alert("Can't Rebalance", isPresented: $showAutoMacroEditAlert) {
                 Button("OK", role: .cancel) { }
             } message: {
@@ -7037,6 +7064,7 @@ struct ProfileView: View {
             } message: {
                 Text("This will permanently delete all your data including food logs, weight entries, workout history, and profile. This action cannot be undone.")
             }
+        )
     }
     private var requestTimeoutInput: some View {
         EndEditingDecimalTextField(
