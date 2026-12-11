@@ -30,6 +30,8 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            SWIFT_COMPILATION_MODE=singlefile \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -40,6 +42,7 @@ jobs:
           APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
           echo "Found app: $APP_PATH"
           test -n "$APP_PATH"
+          rm -rf Payload FudAI-Custom-unsigned.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           zip -r -q FudAI-Custom-unsigned.ipa Payload
