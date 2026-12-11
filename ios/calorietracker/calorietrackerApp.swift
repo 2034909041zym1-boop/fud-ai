@@ -148,6 +148,7 @@ struct calorietrackerApp: App {
         WindowGroup {
             Group {
                 if hasCompletedOnboarding {
+                    #if compiler(>=6.4.1)
                     if #available(iOS 27.1, *), UIDevice.current.userInterfaceIdiom == .phone {
                         HorizontalTabHost(content: mainContent)
                             // The hosted TabView handles its own home-indicator inset.
@@ -155,6 +156,9 @@ struct calorietrackerApp: App {
                     } else {
                         mainContent
                     }
+                    #else
+                    mainContent
+                    #endif
                 } else {
                     OnboardingView(hasCompletedOnboarding: $hasCompletedOnboarding)
                         .environment(notificationManager)
@@ -730,14 +734,13 @@ struct calorietrackerApp: App {
     }
 }
 
+#if compiler(>=6.4.1)
 @available(iOS 27.1, *)
 private struct HorizontalTabHost<Content: View>: UIViewControllerRepresentable {
     let content: Content
 
     final class Controller: UIHostingController<Content> {
-        #if compiler(>=6.4.1)
         override var preferredVerticalBarBehavior: UIVerticalBarBehavior { .disabled }
-        #endif
     }
 
     func makeUIViewController(context: Context) -> Controller {
@@ -748,3 +751,4 @@ private struct HorizontalTabHost<Content: View>: UIViewControllerRepresentable {
         controller.rootView = content
     }
 }
+#endif
