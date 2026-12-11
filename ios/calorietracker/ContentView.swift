@@ -1952,12 +1952,8 @@ private var dailyStepsTaskKey: String {
         )
     }
 
-    private var homeContent: some View {
-        // Explicit observation tracking — reads profileStore.profile at body root
-        // so SwiftUI invalidates this view on every profile mutation.
-        let _ = profileStore.profile
-        @Bindable var navigator = assistantNavigator
-        return NavigationStack {
+    private var homeStep1: AnyView {
+        AnyView(
             homeListView
             .background(AppColors.appBackground)
             .readableWidth()
@@ -1997,6 +1993,12 @@ private var dailyStepsTaskKey: String {
                     homeActionBar
                 }
             }
+        )
+    }
+
+    private var homeStep2: AnyView {
+        AnyView(
+            homeStep1
             .fullScreenCover(isPresented: $showCamera) {
                 let title: String? = captureImages.isEmpty ? nil : "Photo \(captureImages.count + 1)"
                 let onCancel = {
@@ -2116,6 +2118,12 @@ private var dailyStepsTaskKey: String {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
             }
+        )
+    }
+
+    private var homeStep3: AnyView {
+        AnyView(
+            homeStep2
             .sheet(isPresented: $showContextSheet) {
                 ContextDescriptionSheet(
                     image: pendingContextImage,
@@ -2292,6 +2300,12 @@ private var dailyStepsTaskKey: String {
             .interactiveDismissDisabled(foodLogPhase.isLoading && (
                 activeSheet == .analyzing || activeSheet == .analyzingText || activeSheet == .lookingUpBarcode
             ))
+        )
+    }
+
+    private var homeStep4: AnyView {
+        AnyView(
+            homeStep3
             .photosPicker(
                 isPresented: $showPhotoPicker,
                 selection: $selectedPhotoItems,
@@ -2366,6 +2380,12 @@ private var dailyStepsTaskKey: String {
             .sheet(isPresented: $showCustomWaterLog) {
                 WaterCustomAmountSheet(unit: waterUnit, onAdd: logWater)
             }
+        )
+    }
+
+    private var homeStep5: AnyView {
+        AnyView(
+            homeStep4
             .onOpenURL { url in
                 if url.scheme == "fudai", url.host == "import-share-image" {
                     checkAndConsumeSharedImage()
@@ -2430,6 +2450,15 @@ private var dailyStepsTaskKey: String {
             .onReceive(NotificationCenter.default.publisher(for: .fudBarcodeAlertCancel)) { _ in
                 retryRequest = nil
             }
+        )
+    }
+
+    private var homeContent: some View {
+        // Explicit observation tracking — reads profileStore.profile at body root
+        // so SwiftUI invalidates this view on every profile mutation.
+        let _ = profileStore.profile
+        return NavigationStack {
+            homeStep5
         }
     }
 
