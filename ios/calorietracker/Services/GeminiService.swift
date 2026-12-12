@@ -231,10 +231,10 @@ struct GeminiService {
             : baseNutrientUnitsInstruction
     }
 
-    private static let baseNutrientUnitsInstruction = "Calories are integers in kcal (if a Chinese/Asian nutrition label lists energy in kJ / 千焦, ALWAYS convert to kcal using round(kJ / 4.184)). Protein/carbs/fat are decimal gram values when needed. serving_size_grams is the estimated weight in grams (for nutrition labels printed per 100g / 每100克 or per 100ml / 每100毫升 without a distinct single-serving size, set serving_size_grams to 100 and report the exact per-100g calories, protein, carbs, and fat). Nutrients are numbers: sugar/fiber/fats/omega_3/creatine/beta_alanine/l_citrulline/l_carnitine/l_arginine/taurine/betaine/hmb in grams; cholesterol/caffeine/sodium/potassium/calcium/iron/magnesium/zinc/vitamin_c/vitamin_e in milligrams; vitamin_a/vitamin_d/vitamin_b12/vitamin_k/folate in micrograms. Only report sports-nutrition compounds when explicitly present in a label or description; otherwise use 0."
+    private static let baseNutrientUnitsInstruction = "LANGUAGE RULE: Every food name, ingredient name, and unit label in unit_options MUST be written in Simplified Chinese (简体中文). Calories are integers in kcal (if a Chinese/Asian nutrition label lists energy in kJ / 千焦, ALWAYS convert to kcal using round(kJ / 4.184)). Protein/carbs/fat are decimal gram values when needed. serving_size_grams is the estimated weight in grams (for nutrition labels printed per 100g / 每100克 or per 100ml / 每100毫升 without a distinct single-serving size, set serving_size_grams to 100 and report the exact per-100g calories, protein, carbs, and fat). Nutrients are numbers: sugar/fiber/fats/omega_3/creatine/beta_alanine/l_citrulline/l_carnitine/l_arginine/taurine/betaine/hmb in grams; cholesterol/caffeine/sodium/potassium/calcium/iron/magnesium/zinc/vitamin_c/vitamin_e in milligrams; vitamin_a/vitamin_d/vitamin_b12/vitamin_k/folate in micrograms. Only report sports-nutrition compounds when explicitly present in a label or description; otherwise use 0."
 
     private static let servingUnitOptionsInstruction = """
-    unit_options is required and must always be a JSON array. Each item must be a complete object with this exact schema (the values are schema examples only; never copy them):
+    unit_options is required and must always be a JSON array. Always write "unit" in Simplified Chinese (e.g. 片, 个, 杯, 勺, 罐, 袋). Each item must be a complete object with this exact schema (the values are schema examples only; never copy them):
     {"unit":"slice","quantity":2.0,"grams_per_unit":60.0}
     quantity is the number of units in the whole analyzed amount, and grams_per_unit is the grams in one unit. For every item, quantity * grams_per_unit must approximately equal serving_size_grams. Do not include g/gram/grams as an option.
     Return [] when there is no reliable non-gram unit. An empty array is a complete, valid answer.
@@ -286,7 +286,7 @@ struct GeminiService {
         You are a concise nutrition coach inside Fud AI. The user is reviewing a meal before logging it.
         Analyze this what-if scenario only. Do not say the meal has already been logged. Do not change the user's goals.
 
-        Return 2-4 short plain-English sentences, no markdown and no bullets.
+        Return 2-4 short sentences in Simplified Chinese (简体中文), no markdown and no bullets.
         Say whether logging this meal as-is fits the remaining daily targets. If it does not fit well, suggest one practical action: reduce quantity, replace an item, add a protein/fiber source, or balance the next meal. Be specific with calories/macros from the data below.\(energyHint)
 
         User:
@@ -748,7 +748,7 @@ struct GeminiService {
         let prompt = """
         You are the goal calculator for a calorie & macro tracking app. Using the FORMULAS, USER PROFILE, and GOAL EVIDENCE below, compute the user's daily targets.
         Return ONLY valid JSON with these exact keys (integers, plus a short reason):
-        {"calories":2000,"protein":150,"carbs":200,"fat":60,"reason":"Short reason under 100 characters"}
+        {"calories":2000,"protein":150,"carbs":200,"fat":60,"reason":"Short reason in Simplified Chinese (简体中文) under 100 characters"}
 
         Use the app's formulas as the basis. Use empirical signals only according to the evidence confidence/completeness labels; never infer low intake from partial or missing diary days.
         FORMULAS
@@ -867,7 +867,7 @@ struct GeminiService {
         // Empty for kcal users, so their prompt is unchanged.
         let energyHint = EnergyUnit.current.aiReplyInstruction().map { "\n\($0)" } ?? ""
         let prompt = """
-        You are a nutrition coach analyzing a user's weight trend. Write 3–4 short sentences (plain English, no bullets, no markdown, no bold) that:
+        You are a nutrition coach analyzing a user's weight trend. Write 3–4 short sentences (in Simplified Chinese / 简体中文, no bullets, no markdown, no bold) that:
         1. State the predicted weight in \(unit) 30 days out and whether they're on track for their goal.
         2. Give one or two specific, actionable suggestions (e.g. calorie target, protein amount, activity change) grounded in the numbers below.
         3. If predicted and observed trends disagree, mention possible under-logging briefly.

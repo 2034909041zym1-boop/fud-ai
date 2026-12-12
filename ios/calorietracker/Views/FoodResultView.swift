@@ -921,7 +921,7 @@ struct MealIngredientsSection: View {
                             HStack(spacing: 14) {
                                 macro("P", ingredient.protein, AppColors.protein)
                                 macro("C", ingredient.carbs, AppColors.carbs)
-                                macro("F", ingredient.fat, AppColors.fat)
+                                macro("脂", ingredient.fat, AppColors.fat)
                             }
                         }
                         .contentShape(Rectangle())

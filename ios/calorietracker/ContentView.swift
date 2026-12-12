@@ -4258,7 +4258,7 @@ struct FoodRow: View {
                 HStack(spacing: 8) {
                     MacroPill(label: String(localized: "P", comment: "Abbreviation for protein."), value: entry.protein)
                     MacroPill(label: String(localized: "C", comment: "Abbreviation for carbs."), value: entry.carbs)
-                    MacroPill(label: String(localized: "F", comment: "Abbreviation for fat."), value: entry.fat)
+                    MacroPill(label: "脂", value: entry.fat)
                 }
             }
         }

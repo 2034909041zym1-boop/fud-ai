@@ -249,7 +249,7 @@ private struct SavedMealRow: View {
                 HStack(spacing: 8) {
                     MacroTag(label: String(localized: "P", comment: "Abbreviation for protein."), value: entry.protein)
                     MacroTag(label: String(localized: "C", comment: "Abbreviation for carbs."), value: entry.carbs)
-                    MacroTag(label: String(localized: "F", comment: "Abbreviation for fat."), value: entry.fat)
+                    MacroTag(label: "脂", value: entry.fat)
                 }
             }
 
