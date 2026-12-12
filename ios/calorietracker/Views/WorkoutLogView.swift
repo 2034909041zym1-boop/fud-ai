@@ -615,8 +615,14 @@ struct WorkoutLogView: View {
                 .presentationDragIndicator(.visible)
             }
             .sheet(item: $outdoorActivitySheet) { activity in
-                OutdoorActivityDurationSheet(activity: activity) { minutes, intensity in
-                    logQuickOutdoorActivity(activity, minutes: minutes, intensity: intensity)
+                OutdoorActivityDurationSheet(activity: activity, bodyWeightKg: currentBodyWeightKg) { minutes, intensity, inclinePercent, speedKmh in
+                    logQuickOutdoorActivity(
+                        activity,
+                        minutes: minutes,
+                        intensity: intensity,
+                        inclinePercent: inclinePercent,
+                        speedKmh: speedKmh
+                    )
                 }
             }
         }
@@ -810,14 +816,18 @@ struct WorkoutLogView: View {
     private func logQuickOutdoorActivity(
         _ activity: OutdoorActivityDurationSheet.ActivityKind,
         minutes: Int,
-        intensity: StrengthWorkoutIntensity
+        intensity: StrengthWorkoutIntensity,
+        inclinePercent: Double? = nil,
+        speedKmh: Double? = nil
     ) {
         guard minutes > 0 else { return }
         let item: ExerciseLibraryItem
         if activity == .inclineWalk {
+            let inc = Int((inclinePercent ?? 12).rounded())
+            let spd = String(format: "%.1f", speedKmh ?? 4.5)
             item = ExerciseLibraryItem(
-                id: OutdoorActivitySettings.inclineWalkExerciseID,
-                name: "爬坡",
+                id: "Incline_Walk_\(inc)_\(spd)",
+                name: "爬坡 \(inc)% · \(spd) km/h",
                 category: "Cardio",
                 rawEquipment: "Treadmill",
                 primaryMuscles: ["Quadriceps", "Glutes", "Calves"]

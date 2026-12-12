@@ -520,8 +520,20 @@ enum StrengthWorkoutBurnEstimator {
     private static let restingMET = 1.0
 
     /// kcal above rest for `minutes` at the given gross MET.
-    private static func netActiveCalories(grossMET: Double, bodyWeightKg: Double, minutes: Double) -> Double {
+    static func netActiveCalories(grossMET: Double, bodyWeightKg: Double, minutes: Double) -> Double {
         max(grossMET - restingMET, 0) * 3.5 * bodyWeightKg / 200 * minutes
+    }
+
+    /// ACSM Walking Metabolic Equation:
+    /// VO2 (ml/kg/min) = 3.5 + 0.1 * v + 1.8 * v * grade
+    /// where v = speed(km/h) * 1000 / 60 (m/min), grade = inclinePercent / 100.
+    static func inclineWalkGrossMET(inclinePercent: Double, speedKmh: Double) -> Double {
+        let clampedIncline = min(max(inclinePercent, 0), 40)
+        let clampedSpeed = min(max(speedKmh, 0.5), 15)
+        let vMetersPerMin = clampedSpeed * 1000.0 / 60.0
+        let grade = clampedIncline / 100.0
+        let grossVO2 = 3.5 + (0.1 * vMetersPerMin) + (1.8 * vMetersPerMin * grade)
+        return grossVO2 / 3.5
     }
 
     static func estimate(
@@ -614,6 +626,12 @@ enum StrengthWorkoutBurnEstimator {
     /// approximation of pace/effort, not a measured speed, power output, or
     /// energy expenditure. Callers subtract resting energy via `netActiveCalories`.
     private static func timedMET(for exercise: StrengthPlannedExercise, intensity: StrengthWorkoutIntensity) -> Double {
+        if exercise.itemID.hasPrefix("Incline_Walk_") {
+            let parts = exercise.itemID.dropFirst("Incline_Walk_".count).split(separator: "_")
+            if parts.count == 2, let incline = Double(parts[0]), let speed = Double(parts[1]) {
+                return inclineWalkGrossMET(inclinePercent: incline, speedKmh: speed)
+            }
+        }
         let values: (Double, Double, Double)
         if exercise.isCardio {
             switch exercise.itemID {
