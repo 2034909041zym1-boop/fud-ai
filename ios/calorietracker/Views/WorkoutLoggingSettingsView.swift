@@ -3,7 +3,7 @@ import SwiftUI
 /// Workout preferences embedded directly in Fud AI's main Settings list.
 struct WorkoutLoggingSettingsSection: View {
     @Environment(StrengthWorkoutStore.self) private var workoutStore
-    @AppStorage(OutdoorActivitySettings.enabledKey) private var walkRunQuickLogEnabled = false
+    @AppStorage(OutdoorActivitySettings.enabledKey) private var walkRunQuickLogEnabled = true
 
     @State private var draft = StrengthWorkoutPreferences()
     @State private var hasLoaded = false
@@ -18,7 +18,7 @@ struct WorkoutLoggingSettingsSection: View {
                         .foregroundStyle(AppColors.calorie)
                 }
                 Spacer()
-                Toggle("Walk & Run", isOn: $walkRunQuickLogEnabled)
+                Toggle("步行 / 爬坡 / 跑步快捷记录", isOn: $walkRunQuickLogEnabled)
                     .labelsHidden()
                     .tint(AppColors.calorie)
             }

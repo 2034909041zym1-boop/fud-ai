@@ -83,7 +83,7 @@ struct WorkoutLogView: View {
     @Environment(ProfileStore.self) private var profileStore
     @AppStorage(WeightUnit.storageKey) private var weightUnitRaw = WeightUnit.lbs.rawValue
     @AppStorage(AppThemeColor.storageKey) private var appThemeColorRaw = AppThemeColor.defaultColor.rawValue
-    @AppStorage(OutdoorActivitySettings.enabledKey) private var walkRunQuickLogEnabled = false
+    @AppStorage(OutdoorActivitySettings.enabledKey) private var walkRunQuickLogEnabled = true
 
     @State private var pickerRequest: WorkoutLogPickerRequest?
     @State private var outdoorActivitySheet: OutdoorActivityDurationSheet.ActivityKind?
@@ -667,12 +667,17 @@ struct WorkoutLogView: View {
                     Button {
                         outdoorActivitySheet = .walking
                     } label: {
-                        Label("Walking", systemImage: "figure.walk")
+                        Label("步行", systemImage: "figure.walk")
+                    }
+                    Button {
+                        outdoorActivitySheet = .inclineWalk
+                    } label: {
+                        Label("爬坡", systemImage: "figure.hiking")
                     }
                     Button {
                         outdoorActivitySheet = .running
                     } label: {
-                        Label("Running", systemImage: "figure.run")
+                        Label("跑步", systemImage: "figure.run")
                     }
                 }
 
@@ -808,10 +813,22 @@ struct WorkoutLogView: View {
         intensity: StrengthWorkoutIntensity
     ) {
         guard minutes > 0 else { return }
-        let exerciseID = activity == .walking
-            ? OutdoorActivitySettings.walkingExerciseID
-            : OutdoorActivitySettings.runningExerciseID
-        guard let item = library.exercises.first(where: { $0.id == exerciseID }) else { return }
+        let item: ExerciseLibraryItem
+        if activity == .inclineWalk {
+            item = ExerciseLibraryItem(
+                id: OutdoorActivitySettings.inclineWalkExerciseID,
+                name: "爬坡",
+                category: "Cardio",
+                rawEquipment: "Treadmill",
+                primaryMuscles: ["Quadriceps", "Glutes", "Calves"]
+            )
+        } else {
+            let exerciseID = activity == .walking
+                ? OutdoorActivitySettings.walkingExerciseID
+                : OutdoorActivitySettings.runningExerciseID
+            guard let found = library.exercises.first(where: { $0.id == exerciseID }) else { return }
+            item = found
+        }
 
         workoutStore.logQuickCardio(item, minutes: minutes, on: selectedDate, intensity: intensity)
         if let estimate = StrengthWorkoutBurnEstimator.estimate(
@@ -1784,7 +1801,7 @@ private struct WorkoutLogPickerContextMenuLabel: View {
             Label(context.title, systemImage: "bookmark.fill")
         } else {
             Label(
-                context.title,
+                ExerciseLabels.term(context.title),
                 image: MuscleGlyphAsset.name(title: context.title, muscles: context.muscles)
             )
         }

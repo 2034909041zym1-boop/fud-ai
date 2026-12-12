@@ -621,6 +621,7 @@ enum StrengthWorkoutBurnEstimator {
             case "Bicycling_Stationary", "Recumbent_Bike": values = (3.5, 6, 10.8)
             case "Elliptical_Trainer": values = (5, 5, 9)
             case "Walking_Treadmill", "Walking_Outdoor": values = (2.8, 3.8, 4.8)
+            case "Incline_Walk_Treadmill": values = (5.0, 6.5, 8.0)
             case "Jogging_Treadmill", "Running_Treadmill", "Running_Outdoor": values = (6.5, 8.5, 10.5)
             case "Rope_Jumping": values = (8.3, 11.8, 12.3)
             case "Rowing_Stationary": values = (5, 7.3, 11)

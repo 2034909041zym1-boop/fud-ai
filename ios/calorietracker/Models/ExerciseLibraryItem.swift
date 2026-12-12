@@ -5,7 +5,7 @@ nonisolated struct ExerciseLabels: Decodable {
     let terms: [String: String]
 
     static let current: Self = {
-        guard Bundle.main.preferredLocalizations.first?.hasPrefix("zh-Hans") == true,
+        guard (Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true || Locale.preferredLanguages.first?.hasPrefix("zh") == true),
               let url = Bundle.main.url(forResource: "exercise_labels", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let labels = try? JSONDecoder().decode(Self.self, from: data) else {

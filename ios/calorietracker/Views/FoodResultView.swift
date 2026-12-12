@@ -622,6 +622,20 @@ struct FoodResultView: View {
                         recipeServings: recipeServingsBinding
                     )
 
+                    if scaledIngredients.count > 1 {
+                        Section {
+                            Button(action: logSplitFoods) {
+                                Label("分开记为 \(scaledIngredients.count) 条独立记录", systemImage: "rectangle.split.3x1")
+                                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .foregroundStyle(AppColors.calorie)
+                            }
+                            .disabled(submissionGate.isSubmitting)
+                        } footer: {
+                            Text("右上角「记录」会合并成一条；点这里可以把上面的每种食物单独记到今日日记。")
+                        }
+                    }
+
                     Section {
                         DisclosureGroup("More Nutrition") {
                             ReviewNutritionValueRow(label: "Sugar", displayValue: displayText(scaledSugar), editValue: editText(scaledSugar), unit: "g", isUnlocked: nutritionUnlocked, dim: true, onEdit: { updateOptionalBaseDouble(from: $0) { editableSugar = $0 } })
@@ -796,6 +810,30 @@ struct FoodResultView: View {
         guard submissionGate.begin() else { return }
         let entry = makeFoodEntry(includeImage: true)
         onLog(entry)
+        dismiss()
+    }
+
+    private func logSplitFoods() {
+        guard scaledIngredients.count > 1, submissionGate.begin() else { return }
+        let photoData = images.first?.jpegData(compressionQuality: 0.5)
+        let extraPhotos = images.dropFirst().compactMap { $0.jpegData(compressionQuality: 0.5) }
+        for (idx, item) in scaledIngredients.enumerated() {
+            let entry = FoodEntry(
+                name: item.name,
+                calories: item.calories,
+                protein: item.protein,
+                carbs: item.carbs,
+                fat: item.fat,
+                timestamp: loggedAt,
+                imageData: idx == 0 ? photoData : nil,
+                additionalImageData: idx == 0 ? extraPhotos : [],
+                emoji: emoji,
+                source: source,
+                mealType: mealType,
+                servingSizeGrams: item.grams > 0 ? item.grams : nil
+            )
+            onLog(entry)
+        }
         dismiss()
     }
 
