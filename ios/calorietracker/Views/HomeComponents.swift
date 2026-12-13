@@ -820,13 +820,171 @@ enum CarbCyclePersistence {
     }
 }
 
+
+struct CoachScheduledTarget: Codable, Equatable {
+    var date: String
+    var calories: Int
+    var protein: Int?
+    var carbs: Int?
+    var fat: Int?
+    var note: String?
+}
+
+struct CoachImmediateTarget: Codable, Equatable {
+    var calories: Int
+    var protein: Int?
+    var carbs: Int?
+    var fat: Int?
+    var selectedCarbCycleId: String?
+}
+
+enum CoachTargetScheduleStore {
+    static let scheduleKey = "coachScheduledTargetsV1"
+    static let pendingKey = "coachPendingImmediateTargetV1"
+    static let lastAppliedDateKey = "coachLastAppliedScheduleDateV1"
+    static let targetDidChangeNotification = Notification.Name("CoachTargetDidChangeNotification")
+
+    static func todayDateKey(_ date: Date = .now) -> String {
+        let df = DateFormatter()
+        df.calendar = Calendar(identifier: .gregorian)
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = "yyyy-MM-dd"
+        return df.string(from: date)
+    }
+
+    static func loadSchedule() -> [String: CoachScheduledTarget] {
+        guard let data = UserDefaults.standard.data(forKey: scheduleKey),
+              let decoded = try? JSONDecoder().decode([String: CoachScheduledTarget].self, from: data) else {
+            return [:]
+        }
+        return decoded
+    }
+
+    static func saveSchedule(_ map: [String: CoachScheduledTarget]) {
+        if let data = try? JSONEncoder().encode(map) {
+            UserDefaults.standard.set(data, forKey: scheduleKey)
+        }
+    }
+
+    static func saveRange(
+        from startDate: Date,
+        to endDate: Date,
+        calories: Int,
+        protein: Int?,
+        carbs: Int?,
+        fat: Int?,
+        note: String?
+    ) -> Int {
+        var map = loadSchedule()
+        let cal = Calendar(identifier: .gregorian)
+        var current = cal.startOfDay(for: startDate)
+        let end = cal.startOfDay(for: endDate)
+        var count = 0
+        let todayKey = todayDateKey()
+        var includesToday = false
+        while current <= end && count < 60 {
+            let key = todayDateKey(current)
+            map[key] = CoachScheduledTarget(
+                date: key,
+                calories: calories,
+                protein: protein,
+                carbs: carbs,
+                fat: fat,
+                note: note
+            )
+            if key == todayKey { includesToday = true }
+            count += 1
+            guard let next = cal.date(byAdding: .day, value: 1, to: current) else { break }
+            current = next
+        }
+        saveSchedule(map)
+        if includesToday {
+            queueImmediateTarget(calories: calories, protein: protein, carbs: carbs, fat: fat, selectedCarbCycleId: nil)
+            UserDefaults.standard.set(todayKey, forKey: lastAppliedDateKey)
+        } else {
+            notifyChanged()
+        }
+        return count
+    }
+
+    static func target(for date: Date = .now) -> CoachScheduledTarget? {
+        loadSchedule()[todayDateKey(date)]
+    }
+
+    static func clearTodaySchedule() {
+        var map = loadSchedule()
+        map.removeValue(forKey: todayDateKey())
+        saveSchedule(map)
+        notifyChanged()
+    }
+
+    static func queueImmediateTarget(
+        calories: Int,
+        protein: Int?,
+        carbs: Int?,
+        fat: Int?,
+        selectedCarbCycleId: String?
+    ) {
+        let payload = CoachImmediateTarget(
+            calories: calories,
+            protein: protein,
+            carbs: carbs,
+            fat: fat,
+            selectedCarbCycleId: selectedCarbCycleId
+        )
+        if let data = try? JSONEncoder().encode(payload) {
+            UserDefaults.standard.set(data, forKey: pendingKey)
+        }
+        if let selectedCarbCycleId {
+            UserDefaults.standard.set(selectedCarbCycleId, forKey: CarbCyclePersistence.selectedIdKey)
+        }
+        notifyChanged()
+    }
+
+    static func applyPendingIfNeeded(to profileStore: ProfileStore) {
+        if let data = UserDefaults.standard.data(forKey: pendingKey),
+           let pending = try? JSONDecoder().decode(CoachImmediateTarget.self, from: data) {
+            UserDefaults.standard.removeObject(forKey: pendingKey)
+            var updated = profileStore.profile
+            updated.customCalories = pending.calories
+            if let p = pending.protein { updated.customProtein = p }
+            if let c = pending.carbs { updated.customCarbs = c }
+            if let f = pending.fat { updated.customFat = f }
+            profileStore.profile = updated
+            updated.save()
+            return
+        }
+
+        let todayKey = todayDateKey()
+        if UserDefaults.standard.string(forKey: lastAppliedDateKey) != todayKey,
+           let scheduled = loadSchedule()[todayKey] {
+            UserDefaults.standard.set(todayKey, forKey: lastAppliedDateKey)
+            var updated = profileStore.profile
+            updated.customCalories = scheduled.calories
+            if let p = scheduled.protein { updated.customProtein = p }
+            if let c = scheduled.carbs { updated.customCarbs = c }
+            if let f = scheduled.fat { updated.customFat = f }
+            profileStore.profile = updated
+            updated.save()
+        }
+    }
+
+    static func notifyChanged() {
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: targetDidChangeNotification, object: nil)
+        }
+    }
+}
+
 struct CarbCycleQuickBar: View {
     @Environment(ProfileStore.self) private var profileStore
     @AppStorage(CarbCyclePersistence.selectedIdKey) private var selectedId = "medium"
     @State private var presets: [CarbCyclePreset] = CarbCyclePersistence.loadPresets()
     @State private var showEditor = false
+    @State private var activeCoachPlan: CoachScheduledTarget? = CoachTargetScheduleStore.target()
 
     var body: some View {
+        VStack(spacing: 6) {
         HStack(spacing: 8) {
             ForEach(presets) { preset in
                 let isActive = selectedId == preset.id
@@ -870,6 +1028,41 @@ struct CarbCycleQuickBar: View {
             .accessibilityLabel("自定义碳循环目标")
         }
         .padding(.top, 2)
+        if let plan = activeCoachPlan {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles")
+                    .font(.caption2)
+                    .foregroundStyle(AppColors.calorie)
+                Text("AI 计划生效中：\(plan.calories) kcal" + (plan.note.map { "（\($0)）" } ?? ""))
+                    .font(.system(.caption2, design: .rounded, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button {
+                    CoachTargetScheduleStore.clearTodaySchedule()
+                    activeCoachPlan = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(AppColors.appCard, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        }
+        .onAppear {
+            presets = CarbCyclePersistence.loadPresets()
+            CoachTargetScheduleStore.applyPendingIfNeeded(to: profileStore)
+            activeCoachPlan = CoachTargetScheduleStore.target()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: CoachTargetScheduleStore.targetDidChangeNotification)) { _ in
+            presets = CarbCyclePersistence.loadPresets()
+            CoachTargetScheduleStore.applyPendingIfNeeded(to: profileStore)
+            activeCoachPlan = CoachTargetScheduleStore.target()
+        }
         .sheet(isPresented: $showEditor) {
             CarbCycleEditorSheet(presets: $presets) { updated in
                 CarbCyclePersistence.savePresets(updated)
@@ -887,6 +1080,7 @@ struct CarbCycleQuickBar: View {
         updated.customCarbs = preset.carbs
         updated.customProtein = preset.protein
         updated.customFat = preset.fat
+        profileStore.profile = updated
         updated.save()
     }
 }

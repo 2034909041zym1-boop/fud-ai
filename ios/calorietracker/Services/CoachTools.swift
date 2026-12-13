@@ -37,6 +37,10 @@ struct CoachTools {
         "get_calorie_totals",
         "get_food_entries",
         "get_fasting_history",
+        "update_daily_targets",
+        "schedule_daily_target_range",
+        "set_carb_cycle_day",
+        "update_carb_cycle_preset",
     ]
 
     static let workoutToolNames: [String] = [
@@ -91,6 +95,11 @@ struct CoachTools {
         "get_calorie_totals": "Daily calorie totals (sum of all logged foods per day) between two dates. Returns date + kcal. Use when the user asks about intake patterns older than the last 14 days.",
         "get_food_entries": "Individual logged food items (name, calories, macros and whether a photo is attached) between two dates. Use for specific meals, dates, photos, or macro breakdowns.",
         "get_fasting_history": "Fetch explicitly tracked fasting sessions between two dates, including start/end timestamps, duration, goal, and whether the goal was reached. Never infer fasting from missing food logs.",
+        "update_daily_targets": "Immediately update the user's current daily calorie and macro targets inside the app (Home screen & Profile). Use whenever the user asks you to apply or change today's or current calorie/protein/carbs/fat targets directly.",
+        "schedule_daily_target_range": "Schedule a daily calorie and macro target plan for a specific date range (inclusive, yyyy-MM-dd) inside the app. The app will automatically apply these targets on each scheduled day (and immediately if today is in the range). Call this once per phase when applying a multi-day plan (e.g. Dec 14-16 at 1600 kcal, then Dec 17-31 at 2300 kcal).",
+        "set_carb_cycle_day": "Switch the Home screen's carb-cycling quick bar to 'low' (低碳日), 'medium' (中碳日), or 'high' (高碳日) and apply that preset's calorie & macro targets immediately.",
+        "update_carb_cycle_preset": "Modify the calorie and macro preset values for one of the Home screen's carb-cycling modes ('low', 'medium', or 'high'). Optionally apply it immediately via apply_now.",
+
         "get_workout_history": "Fetch completed workouts between two dates, including calculated calorie burn, saved exercise durations and intensity, and logged sets with weight, reps, and RPE. A timed exercise can be performed without any reps or sets. For one specific lift across many dates, prefer get_exercise_lift_history.",
         "get_workout_plans": "Fetch dated workout diary plans, set targets, saved exercise durations, and current timer state. Running or paused timer time is unsaved. Optional ISO from/to dates narrow the result; without them it returns recent and upcoming plans around today.",
         "get_workout_preferences": "Fetch workout-only preferences such as target muscles, injuries or issues, equipment, schedule, split, RPE scale, and strength numbers.",
@@ -182,6 +191,57 @@ struct CoachTools {
                 "required": ["name", "primary_muscles"],
             ]
         }
+        if toolName == "update_daily_targets" {
+            return [
+                "type": "object",
+                "properties": [
+                    "calories": ["type": "integer", "description": "Daily calorie target in kcal (800-6000)"],
+                    "protein": ["type": "integer", "description": "Optional daily protein target in grams (40-400)"],
+                    "carbs": ["type": "integer", "description": "Optional daily carbs target in grams (10-800)"],
+                    "fat": ["type": "integer", "description": "Optional daily fat target in grams (15-250)"],
+                    "note": ["type": "string", "description": "Optional short reason or plan label in Chinese"],
+                ],
+                "required": ["calories"],
+            ]
+        }
+        if toolName == "schedule_daily_target_range" {
+            return [
+                "type": "object",
+                "properties": [
+                    "from": ["type": "string", "description": "Start ISO date yyyy-MM-dd (inclusive)"],
+                    "to": ["type": "string", "description": "End ISO date yyyy-MM-dd (inclusive, up to 60 days)"],
+                    "calories": ["type": "integer", "description": "Daily calorie target in kcal (800-6000)"],
+                    "protein": ["type": "integer", "description": "Optional daily protein target in grams"],
+                    "carbs": ["type": "integer", "description": "Optional daily carbs target in grams"],
+                    "fat": ["type": "integer", "description": "Optional daily fat target in grams"],
+                    "note": ["type": "string", "description": "Optional short plan label shown on Home, e.g. 盈余回调期"],
+                ],
+                "required": ["from", "to", "calories"],
+            ]
+        }
+        if toolName == "set_carb_cycle_day" {
+            return [
+                "type": "object",
+                "properties": [
+                    "mode": ["type": "string", "description": "Carb cycle mode: low, medium, or high"],
+                ],
+                "required": ["mode"],
+            ]
+        }
+        if toolName == "update_carb_cycle_preset" {
+            return [
+                "type": "object",
+                "properties": [
+                    "mode": ["type": "string", "description": "Carb cycle mode to update: low, medium, or high"],
+                    "calories": ["type": "integer", "description": "Preset daily calories in kcal"],
+                    "carbs": ["type": "integer", "description": "Preset carbs in grams"],
+                    "protein": ["type": "integer", "description": "Preset protein in grams"],
+                    "fat": ["type": "integer", "description": "Preset fat in grams"],
+                    "apply_now": ["type": "boolean", "description": "If true, also switch today's active target to this preset immediately"],
+                ],
+                "required": ["mode", "calories", "carbs", "protein", "fat"],
+            ]
+        }
         if toolName == "propose_add_exercise_to_day" {
             return [
                 "type": "object",
@@ -228,6 +288,14 @@ struct CoachTools {
             return getFoodEntries(arguments: arguments)
         case "get_fasting_history":
             return getFastingHistory(arguments: arguments)
+        case "update_daily_targets":
+            return updateDailyTargets(arguments: arguments)
+        case "schedule_daily_target_range":
+            return scheduleDailyTargetRange(arguments: arguments)
+        case "set_carb_cycle_day":
+            return setCarbCycleDay(arguments: arguments)
+        case "update_carb_cycle_preset":
+            return updateCarbCyclePreset(arguments: arguments)
         case "get_workout_history":
             return getWorkoutHistory(arguments: arguments)
         case "get_workout_plans":
@@ -1260,4 +1328,146 @@ struct CoachTools {
     private func jsonError(_ message: String) -> String {
         jsonString(["error": message])
     }
+
+    // MARK: - Coach Direct Plan & Target Controls
+
+    private func intArg(_ key: String, in arguments: [String: Any]) -> Int? {
+        if let v = arguments[key] as? Int { return v }
+        if let v = arguments[key] as? Double { return Int(v.rounded()) }
+        if let s = arguments[key] as? String, let v = Double(s) { return Int(v.rounded()) }
+        return nil
+    }
+
+    private func updateDailyTargets(arguments: [String: Any]) -> String {
+        guard let rawCal = intArg("calories", in: arguments) else {
+            return jsonError("Missing required integer 'calories'.")
+        }
+        let calories = min(max(rawCal, 800), 6000)
+        let protein = intArg("protein", in: arguments).map { min(max($0, 40), 400) }
+        let carbs = intArg("carbs", in: arguments).map { min(max($0, 10), 800) }
+        let fat = intArg("fat", in: arguments).map { min(max($0, 15), 250) }
+        let note = (arguments["note"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        CoachTargetScheduleStore.queueImmediateTarget(
+            calories: calories,
+            protein: protein,
+            carbs: carbs,
+            fat: fat,
+            selectedCarbCycleId: nil
+        )
+        var payload: [String: Any] = ["status": "applied", "calories": calories]
+        if let protein { payload["protein"] = protein }
+        if let carbs { payload["carbs"] = carbs }
+        if let fat { payload["fat"] = fat }
+        if let note, !note.isEmpty { payload["note"] = note }
+        return jsonString(payload)
+    }
+
+    private func scheduleDailyTargetRange(arguments: [String: Any]) -> String {
+        guard let fromStr = arguments["from"] as? String,
+              let toStr = arguments["to"] as? String,
+              let rawCal = intArg("calories", in: arguments) else {
+            return jsonError("Missing required fields 'from', 'to', or 'calories'.")
+        }
+        let df = DateFormatter()
+        df.calendar = Calendar(identifier: .gregorian)
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = "yyyy-MM-dd"
+        guard let startDate = df.date(from: fromStr), let endDate = df.date(from: toStr), startDate <= endDate else {
+            return jsonError("Invalid date range. Use yyyy-MM-dd with from <= to.")
+        }
+        let calories = min(max(rawCal, 800), 6000)
+        let protein = intArg("protein", in: arguments).map { min(max($0, 40), 400) }
+        let carbs = intArg("carbs", in: arguments).map { min(max($0, 10), 800) }
+        let fat = intArg("fat", in: arguments).map { min(max($0, 15), 250) }
+        let note = (arguments["note"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let daysScheduled = CoachTargetScheduleStore.saveRange(
+            from: startDate,
+            to: endDate,
+            calories: calories,
+            protein: protein,
+            carbs: carbs,
+            fat: fat,
+            note: note?.isEmpty == false ? note : nil
+        )
+        return jsonString([
+            "status": "scheduled",
+            "from": fromStr,
+            "to": toStr,
+            "days_scheduled": daysScheduled,
+            "calories": calories
+        ])
+    }
+
+    private func setCarbCycleDay(arguments: [String: Any]) -> String {
+        guard let rawMode = (arguments["mode"] as? String)?.lowercased(),
+              ["low", "medium", "high"].contains(rawMode) else {
+            return jsonError("Invalid 'mode'. Must be 'low', 'medium', or 'high'.")
+        }
+        let presets = CarbCyclePersistence.loadPresets()
+        guard let preset = presets.first(where: { $0.id == rawMode }) else {
+            return jsonError("Carb cycle preset not found for mode '\(rawMode)'.")
+        }
+        CoachTargetScheduleStore.queueImmediateTarget(
+            calories: preset.calories,
+            protein: preset.protein,
+            carbs: preset.carbs,
+            fat: preset.fat,
+            selectedCarbCycleId: preset.id
+        )
+        return jsonString([
+            "status": "applied",
+            "mode": preset.id,
+            "title": preset.title,
+            "calories": preset.calories,
+            "protein": preset.protein,
+            "carbs": preset.carbs,
+            "fat": preset.fat
+        ])
+    }
+
+    private func updateCarbCyclePreset(arguments: [String: Any]) -> String {
+        guard let rawMode = (arguments["mode"] as? String)?.lowercased(),
+              ["low", "medium", "high"].contains(rawMode),
+              let cal = intArg("calories", in: arguments),
+              let carbs = intArg("carbs", in: arguments),
+              let protein = intArg("protein", in: arguments),
+              let fat = intArg("fat", in: arguments) else {
+            return jsonError("Missing or invalid arguments for update_carb_cycle_preset.")
+        }
+        var presets = CarbCyclePersistence.loadPresets()
+        guard let idx = presets.firstIndex(where: { $0.id == rawMode }) else {
+            return jsonError("Carb cycle preset not found.")
+        }
+        presets[idx].calories = min(max(cal, 800), 6000)
+        presets[idx].carbs = min(max(carbs, 10), 800)
+        presets[idx].protein = min(max(protein, 40), 400)
+        presets[idx].fat = min(max(fat, 15), 250)
+        CarbCyclePersistence.savePresets(presets)
+
+        let applyNow = (arguments["apply_now"] as? Bool) ?? false
+        if applyNow {
+            CoachTargetScheduleStore.queueImmediateTarget(
+                calories: presets[idx].calories,
+                protein: presets[idx].protein,
+                carbs: presets[idx].carbs,
+                fat: presets[idx].fat,
+                selectedCarbCycleId: presets[idx].id
+            )
+        } else {
+            CoachTargetScheduleStore.notifyChanged()
+        }
+        return jsonString([
+            "status": "updated",
+            "mode": presets[idx].id,
+            "title": presets[idx].title,
+            "calories": presets[idx].calories,
+            "protein": presets[idx].protein,
+            "carbs": presets[idx].carbs,
+            "fat": presets[idx].fat,
+            "applied_now": applyNow
+        ])
+    }
+
 }

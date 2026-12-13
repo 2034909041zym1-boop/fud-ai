@@ -248,7 +248,11 @@ struct ChatView: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.immediately)
+            .onReceive(NotificationCenter.default.publisher(for: CoachTargetScheduleStore.targetDidChangeNotification)) { _ in
+                CoachTargetScheduleStore.applyPendingIfNeeded(to: profileStore)
+            }
             .onAppear {
+                CoachTargetScheduleStore.applyPendingIfNeeded(to: profileStore)
                 guard let lastID = messages.last?.id else { return }
                 DispatchQueue.main.async {
                     proxy.scrollTo(lastID, anchor: .bottom)

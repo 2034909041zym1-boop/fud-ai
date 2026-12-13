@@ -289,6 +289,10 @@ struct ChatService {
         lines.append("- \"What did I eat last Tuesday?\" → call get_food_entries(from, to)")
         lines.append("- \"How consistent has my fasting been?\" → call get_fasting_history(from, to)")
         lines.append("- \"What's my data range?\" → call get_data_summary")
+        lines.append("- When the user asks to apply, update, or adjust their daily calorie/macro targets right now → call update_daily_targets(calories, protein, carbs, fat, note) directly!")
+        lines.append("- When the user asks to apply a multi-day plan or temporary adjustment across specific dates (e.g. 1600 kcal for Dec 14-16, then 2300 kcal from Dec 17 onward) → call schedule_daily_target_range(from, to, calories, protein, carbs, fat, note) for each phase so the app automatically switches on those dates!")
+        lines.append("- When the user asks to switch to low/medium/high carb day → call set_carb_cycle_day(mode). To edit the Home carb-cycling presets → call update_carb_cycle_preset(...).")
+        lines.append("- NEVER claim you cannot modify the user's app targets or schedule — you DO have direct write tools above and should execute them whenever the user confirms or requests applying a plan.")
         if workoutAccessEnabled {
             lines.append("- \"How is my training progressing?\" → call get_training_summary(from, to), then get_workout_history only if individual sets are needed")
             lines.append("- \"What did I bench last?\" / one-lift trends → call get_exercise_lift_history(exercise)")
