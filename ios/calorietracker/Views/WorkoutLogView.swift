@@ -1013,7 +1013,9 @@ private struct WorkoutLogWeekStrip: View {
                     .font(.system(.caption2, design: .rounded, weight: .medium))
                     .foregroundStyle(isSelected ? Color.workoutAccent : Color.workoutMutedText.opacity(0.62))
 
-                Text(date.formatted(.dateTime.day()))
+                Text("\(calendar.component(.day, from: date))")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .font(.system(.body, design: .rounded, weight: .semibold))
                     .foregroundStyle(isSelected ? Color.workoutOnAccent : (isToday ? Color.workoutAccent : Color.workoutCharcoal))
                     .frame(width: 36, height: 36)
@@ -2716,7 +2718,7 @@ private struct WorkoutLogExerciseHistorySheet: View {
 
     private func dayTitle(for dateKey: String) -> String {
         guard let date = StrengthWorkoutStore.date(for: dateKey) else { return dateKey }
-        if Calendar.current.isDateInToday(date) { return "Today" }
+        if Calendar.current.isDateInToday(date) { return String(localized: "Today") }
         if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
         if Calendar.current.isDate(date, inSameDayAs: selectedDate) { return "Selected day" }
         return date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().year())
@@ -2834,7 +2836,7 @@ private struct WorkoutLogCopyDayRow: View {
     }
 
     private var dayTitle: String {
-        if Calendar.current.isDateInToday(day.date) { return "Today" }
+        if Calendar.current.isDateInToday(day.date) { return String(localized: "Today") }
         if Calendar.current.isDateInYesterday(day.date) { return "Yesterday" }
         return day.date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
     }

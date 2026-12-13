@@ -1225,10 +1225,13 @@ struct HomeView: View {
     /// at the top of body. SwiftUI's @Observable tracking sometimes misses the access
     /// when the read is buried in a computed property; explicit access guarantees it.
     private var userProfile: UserProfile { profileStore.profile }
-    private var calorieGoal: Int { userProfile.effectiveCalories }
-    private var proteinGoal: Int { userProfile.effectiveProtein }
-    private var carbsGoal: Int { userProfile.effectiveCarbs }
-    private var fatGoal: Int { userProfile.effectiveFat }
+    private var selectedDayPlan: CoachScheduledTarget? {
+        CoachTargetScheduleStore.target(for: selectedDate)
+    }
+    private var calorieGoal: Int { selectedDayPlan?.calories ?? userProfile.effectiveCalories }
+    private var proteinGoal: Int { selectedDayPlan?.protein ?? userProfile.effectiveProtein }
+    private var carbsGoal: Int { selectedDayPlan?.carbs ?? userProfile.effectiveCarbs }
+    private var fatGoal: Int { selectedDayPlan?.fat ?? userProfile.effectiveFat }
     private var selectedCalories: Int { foodStore.calories(for: selectedDate) }
     private var isToday: Bool { Calendar.current.isDateInToday(selectedDate) }
     private var foodLogSortOrder: FoodLogSortOrder { FoodLogSortOrder.order(for: foodLogSortOrderRaw) }
@@ -1240,7 +1243,7 @@ struct HomeView: View {
     private var logDateForSelectedDay: Date { logDate(on: selectedDate) }
 
     private var navigationTitle: String {
-        if isToday { return "Today" }
+        if isToday { return String(localized: "Today") }
         return selectedDate.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
     }
 
@@ -1263,7 +1266,8 @@ struct HomeView: View {
     private func changeDay(by delta: Int) {
         let calendar = Calendar.current
         guard let newDate = calendar.date(byAdding: .day, value: delta, to: selectedDate) else { return }
-        if delta > 0 && calendar.startOfDay(for: newDate) > calendar.startOfDay(for: .now) { return }
+        let maxFuture = calendar.date(byAdding: .day, value: 90, to: calendar.startOfDay(for: .now)) ?? .now
+        if delta > 0 && calendar.startOfDay(for: newDate) > maxFuture { return }
         AppHaptics.impact(.light)
         selectedDate = newDate
     }
@@ -1680,7 +1684,7 @@ private var dailyStepsTaskKey: String {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .popover(isPresented: $showDiaryCalendar) {
-                        DatePicker("Date", selection: $navigator.homeDiaryDate, in: ...Date.now, displayedComponents: .date)
+                        DatePicker("Date", selection: $navigator.homeDiaryDate, in: ...(Calendar.current.date(byAdding: .day, value: 90, to: Date.now) ?? Date.now), displayedComponents: .date)
                             .datePickerStyle(.graphical)
                             .frame(width: 320)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1756,7 +1760,7 @@ private var dailyStepsTaskKey: String {
                 }
 
                 Section {
-                    CarbCycleQuickBar()
+                    CarbCycleQuickBar(selectedDate: selectedDate)
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)

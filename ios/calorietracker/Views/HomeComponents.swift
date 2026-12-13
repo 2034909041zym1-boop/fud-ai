@@ -9,10 +9,13 @@ struct WeekEnergyStrip: View {
     @AppStorage("weekStartsOnMonday") private var weekStartsOnMonday = true
     /// Two-way scroll position (the visible week's index). Driven programmatically when the selected
     /// day moves to another week, and updated by the user's own paging.
-    @State private var scrolledWeek: Int?
+    @State private var scrolledWeek: Int? = Self.currentWeekIndex
+    @State private var planRefreshTick = 0
 
-    private static let totalWeeks = 53 // ~1 year of history
-    private static let currentWeekIndex = totalWeeks - 1
+    private static let pastWeeks = 52
+    private static let futureWeeks = 12 // ~3 months ahead for future planning
+    private static let totalWeeks = pastWeeks + 1 + futureWeeks
+    private static let currentWeekIndex = pastWeeks
 
     private var calendar: Calendar {
         var cal = Calendar.current
@@ -64,10 +67,10 @@ struct WeekEnergyStrip: View {
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
-        // Start anchored at the most recent week so the strip shows the current week before the
-        // first layout pass; `scrolledWeek` then takes over for programmatic + user paging.
-        .defaultScrollAnchor(.trailing)
         .scrollPosition(id: $scrolledWeek)
+        .onReceive(NotificationCenter.default.publisher(for: CoachTargetScheduleStore.targetDidChangeNotification)) { _ in
+            planRefreshTick += 1
+        }
         .onAppear {
             if scrolledWeek == nil {
                 scrolledWeek = weekIndex(for: selectedDate)
@@ -111,8 +114,10 @@ struct WeekEnergyStrip: View {
                     .font(.system(.caption2, design: .rounded, weight: .medium))
                     .foregroundStyle(isSelected ? AppColors.calorie : Color.secondary.opacity(0.6))
 
-                Text(date.formatted(.dateTime.day()))
+                Text("\(cal.component(.day, from: date))")
                     .font(.system(.body, design: .rounded, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(isSelected ? .white : (isToday ? AppColors.calorie : .primary))
                     .frame(width: 36, height: 36)
                     .background {
@@ -125,6 +130,11 @@ struct WeekEnergyStrip: View {
                                 .strokeBorder(AppColors.calorie.opacity(0.35), lineWidth: 1.5)
                         }
                     }
+
+                let _ = planRefreshTick
+                Circle()
+                    .fill(CoachTargetScheduleStore.target(for: date) != nil ? AppColors.calorie : Color.clear)
+                    .frame(width: 4, height: 4)
             }
         }
         .accessibilityLabel(Text(date.formatted(date: .complete, time: .omitted)))
@@ -911,9 +921,9 @@ enum CoachTargetScheduleStore {
         loadSchedule()[todayDateKey(date)]
     }
 
-    static func clearTodaySchedule() {
+    static func clearSchedule(for date: Date = .now) {
         var map = loadSchedule()
-        map.removeValue(forKey: todayDateKey())
+        map.removeValue(forKey: todayDateKey(date))
         saveSchedule(map)
         notifyChanged()
     }
@@ -977,11 +987,12 @@ enum CoachTargetScheduleStore {
 }
 
 struct CarbCycleQuickBar: View {
+    var selectedDate: Date = .now
     @Environment(ProfileStore.self) private var profileStore
     @AppStorage(CarbCyclePersistence.selectedIdKey) private var selectedId = "medium"
     @State private var presets: [CarbCyclePreset] = CarbCyclePersistence.loadPresets()
     @State private var showEditor = false
-    @State private var activeCoachPlan: CoachScheduledTarget? = CoachTargetScheduleStore.target()
+    @State private var activeCoachPlan: CoachScheduledTarget? = nil
 
     var body: some View {
         VStack(spacing: 6) {
@@ -1039,7 +1050,7 @@ struct CarbCycleQuickBar: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Button {
-                    CoachTargetScheduleStore.clearTodaySchedule()
+                    CoachTargetScheduleStore.clearSchedule(for: selectedDate)
                     activeCoachPlan = nil
                 } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -1056,12 +1067,15 @@ struct CarbCycleQuickBar: View {
         .onAppear {
             presets = CarbCyclePersistence.loadPresets()
             CoachTargetScheduleStore.applyPendingIfNeeded(to: profileStore)
-            activeCoachPlan = CoachTargetScheduleStore.target()
+            activeCoachPlan = CoachTargetScheduleStore.target(for: selectedDate)
+        }
+        .onChange(of: selectedDate) { _, newDate in
+            activeCoachPlan = CoachTargetScheduleStore.target(for: newDate)
         }
         .onReceive(NotificationCenter.default.publisher(for: CoachTargetScheduleStore.targetDidChangeNotification)) { _ in
             presets = CarbCyclePersistence.loadPresets()
             CoachTargetScheduleStore.applyPendingIfNeeded(to: profileStore)
-            activeCoachPlan = CoachTargetScheduleStore.target()
+            activeCoachPlan = CoachTargetScheduleStore.target(for: selectedDate)
         }
         .sheet(isPresented: $showEditor) {
             CarbCycleEditorSheet(presets: $presets) { updated in
