@@ -9,7 +9,7 @@ struct WeekEnergyStrip: View {
     @AppStorage("weekStartsOnMonday") private var weekStartsOnMonday = true
     /// Two-way scroll position (the visible week's index). Driven programmatically when the selected
     /// day moves to another week, and updated by the user's own paging.
-    @State private var scrolledWeek: Int? = Self.currentWeekIndex
+    @State private var scrolledWeek: Int = Self.currentWeekIndex
     @State private var planRefreshTick = 0
 
     private static let pastWeeks = 52
@@ -56,35 +56,32 @@ struct WeekEnergyStrip: View {
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 0) {
-                ForEach(0..<Self.totalWeeks, id: \.self) { weekIndex in
-                    weekRow(for: weekIndex)
-                        .containerRelativeFrame(.horizontal)
-                        .id(weekIndex)
-                }
+        TabView(selection: $scrolledWeek) {
+            ForEach(0..<Self.totalWeeks, id: \.self) { weekIndex in
+                weekRow(for: weekIndex)
+                    .tag(weekIndex)
             }
-            .scrollTargetLayout()
         }
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $scrolledWeek)
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .frame(height: 68)
         .onReceive(NotificationCenter.default.publisher(for: CoachTargetScheduleStore.targetDidChangeNotification)) { _ in
             planRefreshTick += 1
         }
         .onAppear {
-            if scrolledWeek == nil {
-                scrolledWeek = weekIndex(for: selectedDate)
+            let target = min(max(weekIndex(for: selectedDate), 0), Self.totalWeeks - 1)
+            if scrolledWeek != target {
+                scrolledWeek = target
             }
         }
         .onChange(of: weekStartsOnMonday) { _, _ in
-            scrolledWeek = Self.currentWeekIndex
+            scrolledWeek = min(max(weekIndex(for: selectedDate), 0), Self.totalWeeks - 1)
         }
         // Follow the selected day when it moves to a different week (e.g. the Home swipe steps
         // across a week boundary), so the strip always shows the highlighted day.
         .onChange(of: selectedDate) { _, newValue in
-            let target = weekIndex(for: newValue)
+            let target = min(max(weekIndex(for: newValue), 0), Self.totalWeeks - 1)
             if scrolledWeek != target {
-                withAnimation(.snappy) { scrolledWeek = target }
+                withAnimation(.easeInOut(duration: 0.25)) { scrolledWeek = target }
             }
         }
     }

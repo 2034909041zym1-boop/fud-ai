@@ -1754,7 +1754,7 @@ private var dailyStepsTaskKey: String {
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
-                    .simultaneousGesture(daySwipeGesture)
+                    .gesture(daySwipeGesture)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                 }
